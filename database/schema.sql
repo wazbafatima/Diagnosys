@@ -60,3 +60,21 @@ CREATE TABLE tickets (
     FOREIGN KEY (diagnosis_id) REFERENCES diagnoses(id) ON DELETE SET NULL,
     FOREIGN KEY (assigned_to) REFERENCES users(id) ON DELETE SET NULL
 );
+
+CREATE TABLE alerts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    device_id INT NOT NULL,
+    diagnosis_id INT,
+    message TEXT NOT NULL,
+    severity ENUM('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')
+        DEFAULT 'MEDIUM',
+    status ENUM('ACTIVE', 'ACKNOWLEDGED', 'RESOLVED')
+        DEFAULT 'ACTIVE',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (device_id)
+        REFERENCES devices(id) ON DELETE CASCADE,
+
+    FOREIGN KEY (diagnosis_id)
+        REFERENCES diagnoses(id) ON DELETE SET NULL
+);

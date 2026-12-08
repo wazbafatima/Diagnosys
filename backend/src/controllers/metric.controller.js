@@ -1,39 +1,41 @@
 const db = require('../config/db');
+const { processDiagnosis } = require('../services/diagnosis.service');
+const { getIO } = require('../socket/socket');
 
 exports.receiveMetrics = async (req, res) => {
     try {
-        // Agent headers mein token bhejega
-        const agentToken = req.headers['x-agent-token']; 
+        const agentToken = req.headers['x-agent-token'];
         const { cpu_usage, ram_usage, disk_usage, temperature } = req.body;
 
         if (!agentToken) {
             return res.status(401).json({ message: "API Key (Token) nahi mili!" });
         }
 
-        // 1. Check karein ke device database mein hai ya nahi
-        const [devices] = await db.execute('SELECT id FROM devices WHERE agent_token = ?', [agentToken]);
-        
+        const [devices] = await db.execute('SELECT id, device_name FROM devices WHERE agent_token = ?', [agentToken]);
         if (devices.length === 0) {
             return res.status(403).json({ message: "Invalid Device Token!" });
         }
 
-        const deviceId = devices[0].id;
+        const device = devices[0];
 
-        // 2. Data ko metrics table mein save karein
-        const insertQuery = `INSERT INTO metrics (device_id, cpu_usage, ram_usage, disk_usage, temperature) VALUES (?, ?, ?, ?, ?)`;
-        await db.execute(insertQuery, [deviceId, cpu_usage, ram_usage, disk_usage, temperature]);
+        await db.execute(
+            `INSERT INTO metrics (device_id, cpu_usage, ram_usage, disk_usage, temperature) VALUES (?, ?, ?, ?, ?)`,
+            [device.id, cpu_usage, ram_usage, disk_usage, temperature]
+        );
 
-        // 3. Device ka last_seen update karein
-        await db.execute('UPDATE devices SET last_seen = CURRENT_TIMESTAMP, status = "online" WHERE id = ?', [deviceId]);
+        await db.execute('UPDATE devices SET last_seen = CURRENT_TIMESTAMP, status = "online" WHERE id = ?', [device.id]);
 
-        // 4. Diagnosis Rule Check Karein (Agar problem ho to)
-        // (Yahan hum simple rule laga rahe hain, baad mein isko alag file mein kar lenge)
-        if (disk_usage > 85) {
-            console.log(`⚠️ ALERT: Device ${deviceId} ki Disk ${disk_usage}% full hai!`);
-            // Yahan hum aage chal kar diagnosis aur ticket ka code call karenge
+        const diagnosis = await processDiagnosis(device.id, { cpu_usage, ram_usage, disk_usage, temperature });
+
+        // Send live update via Socket.IO
+        try {
+            const io = getIO();
+            io.emit('live_metrics', { device_id: device.id, device_name: device.device_name, cpu_usage, ram_usage, disk_usage, temperature, diagnosis });
+        } catch (err) {
+            console.log('Socket emit skipped:', err.message);
         }
 
-        res.status(201).json({ message: "Metrics received successfully ✅" });
+        res.status(201).json({ message: "Metrics received successfully", diagnosis });
 
     } catch (error) {
         console.error(error);
