@@ -1,5 +1,5 @@
 module.exports = {
     SERVER_URL: 'http://localhost:5000/api/metrics/send',
-    AGENT_TOKEN: '56f4402b-7548-4b60-aedf-4dc0db970a82',
+    AGENT_TOKEN: '518811e0-f5c3-4236-acff-0db6e4c5e0df',
     INTERVAL_MS: 30000
 };
