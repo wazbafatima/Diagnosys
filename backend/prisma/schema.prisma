@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("technician") // "admin" ya "technician"
+  createdAt DateTime @default(now()) @map("created_at")
+}
+
+model Device {
+  id         Int      @id @default(autoincrement())
+  deviceName String   @map("device_name")
+  agentToken String   @unique @map("agent_token")
+  os         String?
+  groupName  String?  @map("group_name")
+  lastSeen   DateTime @default(now()) @map("last_seen")
+  status     String   @default("offline")
+  
+  metrics    Metric[]
+  diagnoses  Diagnosis[]
+  tickets    Ticket[]
+}
+
+model Metric {
+  id          Int      @id @default(autoincrement())
+  deviceId    Int      @map("device_id")
+  cpuUsage    Float?   @map("cpu_usage")
+  ramUsage    Float?   @map("ram_usage")
+  diskUsage   Float?   @map("disk_usage")
+  temperature Float?
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  device      Device   @relation(fields: [deviceId], references: [id])
+}
+
+model Diagnosis {
+  id             Int      @id @default(autoincrement())
+  deviceId       Int      @map("device_id")
+  issue          String
+  cause          String?  @db.Text
+  recommendation String?  @db.Text
+  confidence     Int?
+  createdAt      DateTime @default(now()) @map("created_at")
+  
+  device         Device   @relation(fields: [deviceId], references: [id])
+  tickets        Ticket[]
+}
+
+model Ticket {
+  id           Int       @id @default(autoincrement())
+  deviceId     Int       @map("device_id")
+  diagnosisId  Int?      @map("diagnosis_id")
+  status       String    @default("OPEN")
+  assignedTo   Int?      @map("assigned_to")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  resolvedAt   DateTime? @map("resolved_at")
+  
+  device       Device    @relation(fields: [deviceId], references: [id])
+  diagnosis    Diagnosis? @relation(fields: [diagnosisId], references: [id])
+  assignedUser User?     @relation(fields: [assignedTo], references: [id])
+}
